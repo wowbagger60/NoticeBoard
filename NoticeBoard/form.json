@@ -53,10 +53,6 @@
             ]
         },
         {
-            "type": "Label",
-            "caption": "Placeholders: {name}, {parent}, {value}, {age} (update rules), {status} and {statustext} (instance rules). Conditions use the placeholder variable, otherwise their first variable. Without a target, a click does nothing."
-        },
-        {
             "type": "ExpansionPanel",
             "caption": "Condition rules",
             "items": [
@@ -156,6 +152,10 @@
                             }
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Placeholders: {name}, {parent}, {value}. They refer to the placeholder variable, otherwise to the first variable of the condition. Without a target, a click does nothing."
                 }
             ]
         },
@@ -229,6 +229,10 @@
                             }
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Placeholders: {name}, {parent}, {value}, {age} (time since the last update). Without a target, a click does nothing."
                 }
             ]
         },
@@ -302,6 +306,10 @@
                             }
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Placeholders: {name}, {parent}, {status} (status code), {statustext} (status text of the instance). Without a target, a click does nothing."
                 }
             ]
         },

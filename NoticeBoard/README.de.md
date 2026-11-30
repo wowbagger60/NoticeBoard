@@ -106,17 +106,21 @@ Alle drei Regellisten haben eine Spalte «Aktiv». Deaktivierte Regeln werden
 ignoriert und ihre Status aufgehoben. Ungültige Regeln (unbekannte Stufe, leerer
 Text, fehlende Objekte) werden übersprungen und im Meldungsfenster aufgeführt;
 die Instanz zeigt dann den Status 202. Die übrigen Regeln laufen weiter.
+Alle ausgewählten Objekte, auch Ziele und die von deaktivierten Regeln, werden
+als Referenz eingetragen; Symcon zeigt so vor dem Löschen, wo sie verwendet werden.
 
 ### Platzhalter
 
-| Platzhalter | Inhalt |
-|---|---|
-| `{name}` | Name der Variable bzw. Instanz |
-| `{parent}` | Name des übergeordneten Objekts, z. B. des Geräts |
-| `{value}` | formatierter Wert der Variable, mit Profil |
-| `{age}` | Zeit seit der letzten Aktualisierung (Aktualisierungsüberwachung) |
-| `{status}` | Statuscode der Instanz (Instanzüberwachung) |
-| `{statustext}` | Klartext des Statuscodes in der Sprache von IP-Symcon (Instanzüberwachung) |
+| Platzhalter | Inhalt | Bedingungen | Aktualisierung | Instanzen |
+|---|---|:---:|:---:|:---:|
+| `{name}` | Name der Variable bzw. Instanz | ✓ | ✓ | ✓ |
+| `{parent}` | Name des übergeordneten Objekts, z. B. des Geräts | ✓ | ✓ | ✓ |
+| `{value}` | formatierter Wert der Variable, mit Profil | ✓ | ✓ | |
+| `{age}` | Zeit seit der letzten Aktualisierung | | ✓ | |
+| `{status}` | Statuscode der Instanz | | | ✓ |
+| `{statustext}` | Klartext des Statuscodes in der Sprache von IP-Symcon | | | ✓ |
+
+Die Konfiguration zeigt unter jeder Regelliste die dort verfügbaren Platzhalter.
 
 ### Bedingungen
 
@@ -254,8 +258,8 @@ In IP-Symcon sind alle Argumente zu übergeben.
 | `NBOARD_AddMessage($InstanceID, $LevelID, $Message, $TargetID, $RetentionDays, $Identifier)` | `int`: neue Sequence; 0 bei ungültigen Daten |
 | `NBOARD_DeleteMessage($InstanceID, $Sequence)` | `bool`: Message gefunden und ausgeblendet |
 | `NBOARD_DeleteMessagesByIdentifier($InstanceID, $Identifier)` | `int`: Anzahl neu ausgeblendeter Messages; ein leerer Identifier löscht nichts |
-| `NBOARD_GetCurrentItems($InstanceID)` | JSON: aktuelle, sortierte Einträge |
-| `NBOARD_GetHistory($InstanceID)` | JSON: History, älteste zuerst |
+| `NBOARD_GetCurrentItems($InstanceID)` | Array: aktuelle, sortierte Einträge |
+| `NBOARD_GetHistory($InstanceID)` | Array: History, älteste zuerst |
 | `NBOARD_GetCount($InstanceID, $LevelID)` | `int`: Anzahl aktiver Einträge; `''` = alle Stufen |
 | `NBOARD_GetHighestLevel($InstanceID)` | `string`: höchste aktive Stufe; `''` = keine |
 | `NBOARD_ClearHistory($InstanceID)` | löscht die gesamte History, auch sichtbare Messages; aktive Status bleiben |
@@ -309,5 +313,10 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 11. Änderungen
+
+**2.0 Build 2:** Erste stabile Version.
+- `NBOARD_GetCurrentItems` und `NBOARD_GetHistory` geben ein Array statt JSON zurück.
+- Alle ausgewählten Objekte werden referenziert, auch bei deaktivierten Regeln.
+- Platzhalter-Hinweise direkt bei den einzelnen Regellisten.
 
 **2.0 Build 1:** Erste öffentliche Beta-Version.

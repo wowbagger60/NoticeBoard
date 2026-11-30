@@ -102,18 +102,22 @@ maximum number of entries is a soft limit.
 All three rule lists have an «Active» column. Deactivated rules are ignored and
 their statuses are cleared. Invalid rules (unknown level, empty text, missing
 objects) are skipped and listed in the message log; the instance then shows
-status 202. The remaining rules keep running.
+status 202. The remaining rules keep running. All selected objects, including
+targets and objects of deactivated rules, are registered as references, so
+Symcon shows where they are used before they get deleted.
 
 ### Placeholders
 
-| Placeholder | Content |
-|---|---|
-| `{name}` | name of the variable or instance |
-| `{parent}` | name of the parent object, e.g. the device |
-| `{value}` | formatted value of the variable, with profile |
-| `{age}` | time since the last update (update monitoring) |
-| `{status}` | status code of the instance (instance monitoring) |
-| `{statustext}` | plain text of the status code in the IP-Symcon language (instance monitoring) |
+| Placeholder | Content | Conditions | Update | Instances |
+|---|---|:---:|:---:|:---:|
+| `{name}` | name of the variable or instance | ✓ | ✓ | ✓ |
+| `{parent}` | name of the parent object, e.g. the device | ✓ | ✓ | ✓ |
+| `{value}` | formatted value of the variable, with profile | ✓ | ✓ | |
+| `{age}` | time since the last update | | ✓ | |
+| `{status}` | status code of the instance | | | ✓ |
+| `{statustext}` | plain text of the status code in the IP-Symcon language | | | ✓ |
+
+The configuration shows the available placeholders below each rule list.
 
 ### Condition rules
 
@@ -247,8 +251,8 @@ All arguments must be passed in IP-Symcon.
 | `NBOARD_AddMessage($InstanceID, $LevelID, $Message, $TargetID, $RetentionDays, $Identifier)` | `int`: new sequence; 0 for invalid data |
 | `NBOARD_DeleteMessage($InstanceID, $Sequence)` | `bool`: message found and hidden |
 | `NBOARD_DeleteMessagesByIdentifier($InstanceID, $Identifier)` | `int`: number of newly hidden messages; an empty identifier deletes nothing |
-| `NBOARD_GetCurrentItems($InstanceID)` | JSON: current, sorted entries |
-| `NBOARD_GetHistory($InstanceID)` | JSON: history, oldest first |
+| `NBOARD_GetCurrentItems($InstanceID)` | array: current, sorted entries |
+| `NBOARD_GetHistory($InstanceID)` | array: history, oldest first |
 | `NBOARD_GetCount($InstanceID, $LevelID)` | `int`: number of active entries; `''` = all levels |
 | `NBOARD_GetHighestLevel($InstanceID)` | `string`: highest active level; `''` = none |
 | `NBOARD_ClearHistory($InstanceID)` | deletes the entire history, including visible messages; active statuses remain |
@@ -301,5 +305,10 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 11. Changelog
+
+**2.0 Build 2:** First stable version.
+- `NBOARD_GetCurrentItems` and `NBOARD_GetHistory` return an array instead of JSON.
+- All selected objects are referenced, including those of deactivated rules.
+- Placeholder hints directly below each rule list.
 
 **2.0 Build 1:** First public beta version.

@@ -126,8 +126,8 @@ function instance(int $id, array $properties = []): NoticeBoard {
     foreach ($properties as $key => $value) { $m->properties[$key] = is_array($value) ? json_encode($value) : $value; }
     $m->ApplyChanges(); return $m;
 }
-function currentItems(NoticeBoard $m): array { return json_decode($m->GetCurrentItems(), true, 512, JSON_THROW_ON_ERROR); }
-function history(NoticeBoard $m): array { return json_decode($m->GetHistory(), true, 512, JSON_THROW_ON_ERROR); }
+function currentItems(NoticeBoard $m): array { return $m->GetCurrentItems(); }
+function history(NoticeBoard $m): array { return $m->GetHistory(); }
 function statuses(NoticeBoard $m): array { return json_decode($m->attributes['Statuses'], true); }
 function expectWarning(callable $call, mixed $expected): void {
     $warnings = 0;
@@ -381,6 +381,17 @@ $render = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 check(!str_contains($html, $payload) && $render['Items'][1]['Message'] === $payload, 'HTML embedding escapes closing script tags and preserves text');
 $renders = $m->renders; $m->RequestAction('Refresh', 0);
 check($m->renders === $renders + 1, 'refresh forces render');
+
+// ---------------------------------------------------------------- references of inactive and invalid rules
+$m = instance(90, [
+    'StaleRules'    => [['Active' => false, 'VariableID' => 502, 'MaxAge' => 60, 'Level' => 'Warning', 'Text' => '{name}', 'TargetID' => 12345]],
+    'InstanceRules' => [['Active' => true, 'InstanceID' => 601, 'Level' => 'Unknown', 'Text' => '{name}', 'Delay' => 0, 'TargetID' => 23456]],
+    'ConditionRules' => [['Active' => false, 'Condition' => $cond, 'Level' => 'Alarm', 'Text' => '{value}', 'Mode' => 0, 'Delay' => 0, 'TargetID' => 1, 'PlaceholderVariableID' => 999]]
+]);
+check(isset($m->references[502], $m->references[12345], $m->references[601], $m->references[23456], $m->references[501]), 'inactive and invalid rules reference their objects and targets');
+check(!isset($m->references[999]) && !isset($m->references[1]), 'missing objects and "no object" are not referenced');
+check(!isset($m->messages[502]) && !isset($m->messages[601]) && !isset($m->messages[501]), 'inactive and invalid rules register no messages');
+check(is_array($m->GetCurrentItems()) && is_array($m->GetHistory()), 'GetCurrentItems and GetHistory return arrays');
 
 $methods = array_filter((new ReflectionClass(NoticeBoard::class))->getMethods(ReflectionMethod::IS_PUBLIC), fn($method) => $method->getDeclaringClass()->getName() === NoticeBoard::class);
 check(count($methods) === 16, 'six lifecycle/SDK methods and ten documented API methods are public');

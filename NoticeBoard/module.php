@@ -294,14 +294,14 @@ class NoticeBoard extends IPSModuleStrict
         });
     }
 
-    public function GetCurrentItems(): string
+    public function GetCurrentItems(): array
     {
-        return $this->EncodeJSON($this->ReadData(fn(int $now): array => $this->BuildCurrentItems($now)));
+        return $this->ReadData(fn(int $now): array => $this->BuildCurrentItems($now));
     }
 
-    public function GetHistory(): string
+    public function GetHistory(): array
     {
-        return $this->EncodeJSON($this->ReadData(fn(int $now): array => array_values($this->history)));
+        return $this->ReadData(fn(int $now): array => array_values($this->history));
     }
 
     public function GetCount(string $LevelID): int
@@ -1028,7 +1028,6 @@ class NoticeBoard extends IPSModuleStrict
         return $text !== '' ? $text : $Rule['Key'];
     }
 
-    /** {age} is resolved at display time, so it neither spams the history nor goes stale. */
     /**
      * Reads the status caption from the other module's configuration form
      * and translates it with the translations shipped in that form.
@@ -1090,6 +1089,7 @@ class NoticeBoard extends IPSModuleStrict
         return $Text;
     }
 
+    /** {age} is resolved at display time, so it neither spams the history nor goes stale. */
     private function ResolveDynamicText(array $Item, int $Now): string
     {
         $message = (string) ($Item['Message'] ?? '');
@@ -1327,15 +1327,49 @@ class NoticeBoard extends IPSModuleStrict
             $this->RegisterReference($script);
         }
 
+        // References cover every configured object, including inactive and invalid rules,
+        // so Symcon shows where an object is used before it gets deleted.
+        foreach ($this->CollectConfiguredObjects() as $objectID) {
+            $this->RegisterReference($objectID);
+        }
+
+        // Messages are only needed for rules that are evaluated.
         $rules = $this->CollectRules();
         foreach ($rules['Variables'] as $variableID) {
             $this->RegisterMessage($variableID, VM_UPDATE);
-            $this->RegisterReference($variableID);
         }
         foreach ($rules['Instances'] as $instanceID) {
             $this->RegisterMessage($instanceID, IM_CHANGESTATUS);
-            $this->RegisterReference($instanceID);
         }
+    }
+
+    /** All existing objects selected in any rule, regardless of Active and validity. */
+    private function CollectConfiguredObjects(): array
+    {
+        $ids = [];
+
+        foreach ($this->ReadList('ConditionRules') as $entry) {
+            $decoded = json_decode((string) ($entry['Condition'] ?? ''), true);
+            if (is_array($decoded)) {
+                $ids = array_merge($ids, $this->ExtractVariableIDs($decoded));
+            }
+            $ids[] = (int) ($entry['PlaceholderVariableID'] ?? self::NO_OBJECT);
+            $ids[] = (int) ($entry['TargetID'] ?? self::NO_OBJECT);
+        }
+        foreach ($this->ReadList('StaleRules') as $entry) {
+            $ids[] = (int) ($entry['VariableID'] ?? self::NO_OBJECT);
+            $ids[] = (int) ($entry['TargetID'] ?? self::NO_OBJECT);
+        }
+        foreach ($this->ReadList('InstanceRules') as $entry) {
+            $ids[] = (int) ($entry['InstanceID'] ?? self::NO_OBJECT);
+            $ids[] = (int) ($entry['TargetID'] ?? self::NO_OBJECT);
+        }
+
+        $ids = array_filter(
+            array_unique($ids),
+            fn(int $id): bool => $id > self::NO_OBJECT && IPS_ObjectExists($id)
+        );
+        return array_values($ids);
     }
 
     private function PrepareFormElements(array $Elements, array $Options, string $DefaultLevel, array $DefaultTexts): array
