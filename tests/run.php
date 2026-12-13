@@ -113,6 +113,8 @@ class IPSModuleStrict {
     }
     protected function UpdateVisualizationValue(string $value): void { $this->renderData = $value; $this->renders++; }
     protected function Translate(string $value): string { return $GLOBALS['translate'][$value] ?? $value; }
+    public array $formFields = [];
+    protected function UpdateFormField(string $field, string $parameter, mixed $value): void { $this->formFields[$field][$parameter] = $value; }
 }
 require __DIR__ . '/../NoticeBoard/module.php';
 
@@ -360,6 +362,14 @@ $m->MessageSink(time(), 0, IPS_KERNELSTARTED, []);
 check($m->status === 102 && $m->renders === 1, 'initialized on kernel start');
 
 // ---------------------------------------------------------------- levels, form, tile
+$m = new NoticeBoard(98); $m->Create();
+check(array_column(json_decode($m->properties['Levels'], true), 'ID') === ['Alarm', 'Warning', 'Information'], 'default levels in English without translation');
+$GLOBALS['translate'] = ['Default level: Alarm' => 'Alarm', 'Default level: Warning' => 'Warnung', 'Default level: Information' => 'Information'];
+$m = new NoticeBoard(99); $m->Create();
+check(array_column(json_decode($m->properties['Levels'], true), 'ID') === ['Alarm', 'Warnung', 'Information'], 'default levels translated');
+$GLOBALS['translate'] = [];
+$locale = json_decode(file_get_contents(__DIR__ . '/../NoticeBoard/locale.json'), true)['translations'];
+check(!isset($locale['de']['Warning']) && !isset($locale['fr']['Warning']), 'level IDs are no translation keys (console would translate dropdown captions)');
 $m = instance(100);
 $levels = [['ID'=>'Alarm','Priority'=>1,'Color'=>0xE53935], ['ID'=>'Info','Priority'=>1,'Color'=>'#1e88e5']];
 $m->SetStatusItem('s', 'Warning', 'Status', 0);
@@ -379,6 +389,13 @@ $html = $m->GetVisualizationTile();
 preg_match('/let data = (.*);/', $html, $match);
 $render = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 check(!str_contains($html, $payload) && $render['Items'][1]['Message'] === $payload, 'HTML embedding escapes closing script tags and preserves text');
+$m->RequestAction('UpdateLevelOptions', json_encode([['ID'=>'Alarm','Priority'=>1], ['ID'=>'Alert','Priority'=>3], ['ID'=>'','Priority'=>5], ['ID'=>'alert','Priority'=>4]]));
+check(array_keys($m->formFields) === ['ConditionRules', 'StaleRules', 'InstanceRules'], 'unsaved levels update all three rule lists');
+$columns = json_decode($m->formFields['StaleRules']['columns'], true);
+$levelColumn = array_values(array_filter($columns, fn($c) => $c['name'] === 'Level'))[0];
+check(array_column($levelColumn['edit']['options'], 'value') === ['Alarm', 'Alert'] && $levelColumn['add'] === 'Alert', 'renamed level selectable before apply, empty and duplicate IDs skipped');
+$textColumn = array_values(array_filter($columns, fn($c) => $c['name'] === 'Text'))[0];
+check($textColumn['add'] === '{name}: no update for {age}' && count($columns) === count($staleList['columns']), 'other columns unchanged');
 $renders = $m->renders; $m->RequestAction('Refresh', 0);
 check($m->renders === $renders + 1, 'refresh forces render');
 

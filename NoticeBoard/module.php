@@ -16,6 +16,12 @@ class NoticeBoard extends IPSModuleStrict
     private const SOURCE_STALE = 'stale';
     private const SOURCE_INSTANCE = 'instance';
 
+    private const DEFAULT_RULE_TEXTS = [
+        'ConditionRules' => '{name}: {value}',
+        'StaleRules'     => '{name}: no update for {age}',
+        'InstanceRules'  => '{name}: {statustext}'
+    ];
+
     private const MODE_STATUS = 0;
     private const MODE_MESSAGE = 1;
 
@@ -44,9 +50,9 @@ class NoticeBoard extends IPSModuleStrict
         parent::Create();
 
         $this->RegisterPropertyString('Levels', json_encode([
-            ['ID' => $this->Translate('Alarm'), 'Priority' => 1, 'Color' => '#E53935'],
-            ['ID' => $this->Translate('Warning'), 'Priority' => 2, 'Color' => '#FB8C00'],
-            ['ID' => $this->Translate('Information'), 'Priority' => 3, 'Color' => '#1E88E5']
+            ['ID' => $this->DefaultLevelName('Alarm'), 'Priority' => 1, 'Color' => '#E53935'],
+            ['ID' => $this->DefaultLevelName('Warning'), 'Priority' => 2, 'Color' => '#FB8C00'],
+            ['ID' => $this->DefaultLevelName('Information'), 'Priority' => 3, 'Color' => '#1E88E5']
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         $this->RegisterPropertyString('ConditionRules', '[]');
         $this->RegisterPropertyString('StaleRules', '[]');
@@ -123,6 +129,10 @@ class NoticeBoard extends IPSModuleStrict
                 $this->DeleteMessage((int) $Value);
                 break;
 
+            case 'UpdateLevelOptions':
+                $this->UpdateLevelOptions((string) $Value);
+                break;
+
             case 'Refresh':
                 $this->Process(null, true, true);
                 break;
@@ -140,27 +150,7 @@ class NoticeBoard extends IPSModuleStrict
     {
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true, 512, JSON_THROW_ON_ERROR);
 
-        $levels = $this->GetLevels() ?? [];
-        $options = array_map(
-            fn(array $level): array => ['caption' => $level['ID'], 'value' => $level['ID']],
-            $levels
-        );
-        $defaultLevel = '';
-        $lowestPriority = 0;
-        foreach ($levels as $level) {
-            if ($level['Priority'] >= $lowestPriority) {
-                $lowestPriority = $level['Priority'];
-                $defaultLevel = $level['ID'];
-            }
-        }
-
-        $defaultTexts = [
-            'ConditionRules' => '{name}: {value}',
-            'StaleRules'     => $this->Translate('{name}: no update for {age}'),
-            'InstanceRules'  => '{name}: {statustext}'
-        ];
-
-        $form['elements'] = $this->PrepareFormElements($form['elements'], $options, $defaultLevel, $defaultTexts);
+        $form['elements'] = $this->PrepareFormElements($form['elements'], $this->GetLevels() ?? []);
 
         return json_encode($form, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
@@ -1372,15 +1362,82 @@ class NoticeBoard extends IPSModuleStrict
         return array_values($ids);
     }
 
-    private function PrepareFormElements(array $Elements, array $Options, string $DefaultLevel, array $DefaultTexts): array
+    /**
+     * Called by the Levels list while the form is open. Updates the level
+     * dropdowns of the rule lists to the unsaved level list, so a new or
+     * renamed level can be selected before the changes are applied.
+     */
+    private function UpdateLevelOptions(string $Levels): void
+    {
+        $decoded = json_decode($Levels, true);
+        if (!is_array($decoded)) {
+            return;
+        }
+
+        $levels = [];
+        $usedIDs = [];
+        foreach ($decoded as $entry) {
+            $id = trim((string) (is_array($entry) ? ($entry['ID'] ?? '') : ''));
+            $normalizedID = $this->NormalizeID($id);
+            if ($id === '' || isset($usedIDs[$normalizedID])) {
+                continue;
+            }
+            $usedIDs[$normalizedID] = true;
+            $levels[] = ['ID' => $id, 'Priority' => (int) ($entry['Priority'] ?? 0)];
+        }
+
+        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true, 512, JSON_THROW_ON_ERROR);
+        $lists = [];
+        $this->CollectRuleLists($this->PrepareFormElements($form['elements'], $levels), $lists);
+        foreach ($lists as $name => $columns) {
+            $this->UpdateFormField($name, 'columns', json_encode($columns, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        }
+    }
+
+    private function CollectRuleLists(array $Elements, array &$Lists): void
+    {
+        foreach ($Elements as $element) {
+            if (isset($element['items']) && is_array($element['items'])) {
+                $this->CollectRuleLists($element['items'], $Lists);
+            }
+            $name = (string) ($element['name'] ?? '');
+            if (($element['type'] ?? '') === 'List' && isset(self::DEFAULT_RULE_TEXTS[$name])) {
+                $Lists[$name] = $element['columns'];
+            }
+        }
+    }
+
+    /**
+     * Fills the level dropdowns and the default values of the rule lists.
+     * $Levels: list of ['ID' => string, 'Priority' => int].
+     */
+    private function PrepareFormElements(array $Elements, array $Levels): array
+    {
+        $options = array_map(
+            fn(array $level): array => ['caption' => $level['ID'], 'value' => $level['ID']],
+            $Levels
+        );
+        $defaultLevel = '';
+        $lowestPriority = PHP_INT_MIN;
+        foreach ($Levels as $level) {
+            if ($level['Priority'] >= $lowestPriority) {
+                $lowestPriority = $level['Priority'];
+                $defaultLevel = $level['ID'];
+            }
+        }
+
+        return $this->ApplyLevelOptions($Elements, $options, $defaultLevel);
+    }
+
+    private function ApplyLevelOptions(array $Elements, array $Options, string $DefaultLevel): array
     {
         foreach ($Elements as &$element) {
             if (isset($element['items']) && is_array($element['items'])) {
-                $element['items'] = $this->PrepareFormElements($element['items'], $Options, $DefaultLevel, $DefaultTexts);
+                $element['items'] = $this->ApplyLevelOptions($element['items'], $Options, $DefaultLevel);
             }
 
             $name = (string) ($element['name'] ?? '');
-            if (($element['type'] ?? '') !== 'List' || !isset($DefaultTexts[$name])) {
+            if (($element['type'] ?? '') !== 'List' || !isset(self::DEFAULT_RULE_TEXTS[$name])) {
                 continue;
             }
 
@@ -1389,7 +1446,7 @@ class NoticeBoard extends IPSModuleStrict
                     $column['add'] = $DefaultLevel;
                     $column['edit']['options'] = $Options;
                 } elseif ($column['name'] === 'Text') {
-                    $column['add'] = $DefaultTexts[$name];
+                    $column['add'] = $this->Translate(self::DEFAULT_RULE_TEXTS[$name]);
                 }
             }
             unset($column);
@@ -1397,6 +1454,19 @@ class NoticeBoard extends IPSModuleStrict
         unset($element);
 
         return $Elements;
+    }
+
+    /**
+     * Translated name of a default level. The translation keys carry a prefix:
+     * the console translates Select captions with the module's locale, so a
+     * plain key like "Warning" would show a user-defined level "Warning" as
+     * "Warnung" in the level dropdowns.
+     */
+    private function DefaultLevelName(string $Name): string
+    {
+        $key = 'Default level: ' . $Name;
+        $translated = $this->Translate($key);
+        return $translated === $key ? $Name : $translated;
     }
 
     private function GetLevels(): ?array

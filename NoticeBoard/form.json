@@ -11,6 +11,9 @@
                 "column": "Priority",
                 "direction": "ascending"
             },
+            "onAdd": "$levels = []; foreach ($Levels as $row) { $levels[] = ['ID' => (string) $row['ID'], 'Priority' => (int) $row['Priority']]; } IPS_RequestAction($id, 'UpdateLevelOptions', json_encode($levels));",
+            "onEdit": "$levels = []; foreach ($Levels as $row) { $levels[] = ['ID' => (string) $row['ID'], 'Priority' => (int) $row['Priority']]; } IPS_RequestAction($id, 'UpdateLevelOptions', json_encode($levels));",
+            "onDelete": "$levels = []; foreach ($Levels as $row) { $levels[] = ['ID' => (string) $row['ID'], 'Priority' => (int) $row['Priority']]; } IPS_RequestAction($id, 'UpdateLevelOptions', json_encode($levels));",
             "columns": [
                 {
                     "caption": "ID",
