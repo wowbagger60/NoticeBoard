@@ -22,6 +22,9 @@ class NoticeBoard extends IPSModuleStrict
         'InstanceRules'  => '{name}: {statustext}'
     ];
 
+    private const DISPLAY_DOT = 0;
+    private const DISPLAY_ROW = 1;
+
     private const MODE_STATUS = 0;
     private const MODE_MESSAGE = 1;
 
@@ -50,10 +53,11 @@ class NoticeBoard extends IPSModuleStrict
         parent::Create();
 
         $this->RegisterPropertyString('Levels', json_encode([
-            ['ID' => $this->DefaultLevelName('Alarm'), 'Priority' => 1, 'Color' => '#E53935'],
-            ['ID' => $this->DefaultLevelName('Warning'), 'Priority' => 2, 'Color' => '#FB8C00'],
-            ['ID' => $this->DefaultLevelName('Information'), 'Priority' => 3, 'Color' => '#1E88E5']
+            ['ID' => $this->DefaultLevelName('Alarm'), 'Priority' => 1, 'Color' => '#E53935', 'Opacity' => 100],
+            ['ID' => $this->DefaultLevelName('Warning'), 'Priority' => 2, 'Color' => '#FB8C00', 'Opacity' => 25],
+            ['ID' => $this->DefaultLevelName('Information'), 'Priority' => 3, 'Color' => '#1E88E5', 'Opacity' => 25]
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->RegisterPropertyInteger('LevelDisplay', self::DISPLAY_DOT);
         $this->RegisterPropertyString('ConditionRules', '[]');
         $this->RegisterPropertyString('StaleRules', '[]');
         $this->RegisterPropertyString('InstanceRules', '[]');
@@ -129,6 +133,13 @@ class NoticeBoard extends IPSModuleStrict
                 $this->DeleteMessage((int) $Value);
                 break;
 
+            case 'UpdateLevelDisplay':
+                $this->UpdateFormField('Levels', 'columns', json_encode(
+                    $this->LevelColumns((int) $Value),
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE
+                ));
+                break;
+
             case 'UpdateLevelOptions':
                 $this->UpdateLevelOptions((string) $Value);
                 break;
@@ -151,6 +162,12 @@ class NoticeBoard extends IPSModuleStrict
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true, 512, JSON_THROW_ON_ERROR);
 
         $form['elements'] = $this->PrepareFormElements($form['elements'], $this->GetLevels() ?? []);
+        foreach ($form['elements'] as &$element) {
+            if (($element['name'] ?? '') === 'Levels') {
+                $element['columns'] = $this->LevelColumns($this->ReadPropertyInteger('LevelDisplay'));
+            }
+        }
+        unset($element);
 
         return json_encode($form, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
@@ -1175,13 +1192,15 @@ class NoticeBoard extends IPSModuleStrict
             $level = $levelMap[$this->NormalizeID((string) ($item['Level'] ?? ''))] ?? [
                 'ID'       => (string) ($item['Level'] ?? '?'),
                 'Priority' => PHP_INT_MAX,
-                'Color'    => '#808080'
+                'Color'    => '#808080',
+                'Opacity'  => 100
             ];
 
             $item['Message'] = $this->ResolveDynamicText($item, $Now);
             $item['Level'] = $level['ID'];
             $item['Priority'] = $level['Priority'];
             $item['Color'] = $level['Color'];
+            $item['Opacity'] = $level['Opacity'];
             $item['TimestampText'] = date($dateFormat, (int) ($item['Created'] ?? $Now));
             $item['Deletable'] = ($item['Type'] ?? '') === self::TYPE_MESSAGE;
             $result[] = $item;
@@ -1270,6 +1289,7 @@ class NoticeBoard extends IPSModuleStrict
             'Items'         => $Items,
             'Grouped'       => $this->ReadPropertyInteger('Grouping') !== 2,
             'ShowTimestamp' => $this->ReadPropertyBoolean('ShowTimestamp'),
+            'RowColors'     => $this->ReadPropertyInteger('LevelDisplay') === self::DISPLAY_ROW,
             'EmptyText'     => $this->ReadPropertyString('EmptyText')
         ];
     }
@@ -1504,6 +1524,7 @@ class NoticeBoard extends IPSModuleStrict
                 'ID'       => $id,
                 'Priority' => $priority,
                 'Color'    => $color,
+                'Opacity'  => $this->NormalizeOpacity($entry['Opacity'] ?? null),
                 'Notify'   => (bool) ($entry['Notify'] ?? true)
             ];
         }
@@ -1520,6 +1541,34 @@ class NoticeBoard extends IPSModuleStrict
             }
         }
         return null;
+    }
+
+    /** Opacity of the row background in percent, 1..100; missing or invalid is 100 (levels from before Build 3). */
+    private function NormalizeOpacity(mixed $Opacity): int
+    {
+        if (!is_int($Opacity) && !(is_string($Opacity) && ctype_digit($Opacity))) {
+            return 100;
+        }
+        return max(1, min(100, (int) $Opacity));
+    }
+
+    /** Columns of the Levels list; the opacity column is only shown with row backgrounds. */
+    private function LevelColumns(int $LevelDisplay): array
+    {
+        $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($form['elements'] as $element) {
+            if (($element['name'] ?? '') !== 'Levels') {
+                continue;
+            }
+            foreach ($element['columns'] as &$column) {
+                if ($column['name'] === 'Opacity') {
+                    $column['visible'] = $LevelDisplay === self::DISPLAY_ROW;
+                }
+            }
+            unset($column);
+            return $element['columns'];
+        }
+        return [];
     }
 
     private function NormalizeColor(mixed $Color): ?string

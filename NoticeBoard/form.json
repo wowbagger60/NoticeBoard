@@ -45,6 +45,19 @@
                     }
                 },
                 {
+                    "caption": "Row opacity",
+                    "name": "Opacity",
+                    "width": "150px",
+                    "add": 100,
+                    "visible": false,
+                    "edit": {
+                        "type": "NumberSpinner",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "suffix": " %"
+                    }
+                },
+                {
                     "caption": "Notify",
                     "name": "Notify",
                     "width": "130px",
@@ -54,6 +67,16 @@
                     }
                 }
             ]
+        },
+        {
+            "type": "Select",
+            "name": "LevelDisplay",
+            "caption": "Level display",
+            "options": [
+                { "caption": "Dot", "value": 0 },
+                { "caption": "Row background", "value": 1 }
+            ],
+            "onChange": "IPS_RequestAction($id, 'UpdateLevelDisplay', $LevelDisplay);"
         },
         {
             "type": "ExpansionPanel",

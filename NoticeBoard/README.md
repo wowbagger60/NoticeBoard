@@ -78,7 +78,8 @@ compared case-insensitively.
 
 | Setting | Meaning |
 |---|---|
-| Levels | `ID`, integer `Priority` from 1 (1 = highest), `Color`, «Notify» |
+| Levels | `ID`, integer `Priority` from 1 (1 = highest), `Color`, «Row opacity» (row background only), «Notify» |
+| Level display | dot (default) or row background, see below |
 | Grouping | statuses first, messages first or mixed |
 | Status sorting | priority, newest or oldest first |
 | Message sorting | newest, oldest or priority first |
@@ -96,6 +97,28 @@ visible, grey and with the lowest priority.
 
 Messages that are still visible are never removed by history cleanup, so the
 maximum number of entries is a soft limit.
+
+### Level display
+
+By default each entry shows a dot in the colour of its level on the left. With
+«Level display: Row background» the level colours the background of the whole
+row instead; the dot is left out. The level remains available as tooltip and to
+screen readers.
+
+In this mode the level list shows the column «Row opacity» (1–100 %, default
+100 %). It grades urgency, e.g. Alarm fully coloured and Warning and Information
+only tinted:
+
+| Level | Opacity | Effect |
+|---|---|---|
+| Alarm | 100 % | full colour |
+| Warning | 25 % | tinted |
+| Information | 25 % | tinted |
+
+A tinted colour blends with the tile background and works in the light and the
+dark theme. The text keeps the theme colour if it is readable on the row colour
+(contrast at least 4.5 according to WCAG), otherwise it turns black or white. New
+instances get the values of the table; existing levels count as 100 %.
 
 ## 5. Rules
 
@@ -251,7 +274,7 @@ All arguments must be passed in IP-Symcon.
 | `NBOARD_AddMessage($InstanceID, $LevelID, $Message, $TargetID, $RetentionDays, $Identifier)` | `int`: new sequence; 0 for invalid data |
 | `NBOARD_DeleteMessage($InstanceID, $Sequence)` | `bool`: message found and hidden |
 | `NBOARD_DeleteMessagesByIdentifier($InstanceID, $Identifier)` | `int`: number of newly hidden messages; an empty identifier deletes nothing |
-| `NBOARD_GetCurrentItems($InstanceID)` | array: current, sorted entries |
+| `NBOARD_GetCurrentItems($InstanceID)` | array: current, sorted entries, with `Color` and `Opacity` of the level |
 | `NBOARD_GetHistory($InstanceID)` | array: history, oldest first |
 | `NBOARD_GetCount($InstanceID, $LevelID)` | `int`: number of active entries; `''` = all levels |
 | `NBOARD_GetHighestLevel($InstanceID)` | `string`: highest active level; `''` = none |
@@ -305,6 +328,13 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 11. Changelog
+
+**2.0 Build 3:**
+- Level display optionally as row background, with an opacity per level.
+- The level dropdowns of the rules follow the level list at once, without applying.
+- A level with the ID «Warning» was shown as «Warnung» in the dropdowns.
+- The tile takes text and background colour from the theme. Hover only on
+  clickable rows.
 
 **2.0 Build 2:** First stable version.
 - `NBOARD_GetCurrentItems` and `NBOARD_GetHistory` return an array instead of JSON.

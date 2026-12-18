@@ -47,12 +47,25 @@
         }
 
         .item.has-target { cursor: pointer; }
-        .item:hover { background: rgba(128, 128, 128, .10); }
+        /* Hover only on clickable rows; drawn over a coloured row as well. */
+        .item.has-target:hover {
+            background-image: linear-gradient(color-mix(in srgb, currentColor 10%, transparent), color-mix(in srgb, currentColor 10%, transparent));
+        }
+
+        /* Level shown as row background: no dot column, a small gap between coloured rows. */
+        .item.row-color {
+            grid-template-columns: minmax(0, 1fr) max-content 34px;
+            grid-template-areas: "message time action";
+        }
+        .item.row-color + .item.row-color { margin-top: 3px; }
+        /* Between groups of coloured rows a wider gap replaces the line. */
+        .item.row-color.group-separator { border-top: 0; padding-top: 4px; border-radius: 5px; }
+        .item.row-color + .item.row-color.group-separator { margin-top: 12px; }
 
         .item.group-separator {
             margin-top: 5px;
             padding-top: 9px;
-            border-top: 1px solid rgba(128, 128, 128, .28);
+            border-top: 1px solid color-mix(in srgb, var(--content-color, #808080) 28%, transparent);
             border-top-left-radius: 0;
             border-top-right-radius: 0;
         }
@@ -101,7 +114,7 @@
             font-size: 15px;
         }
 
-        .delete:hover { background: rgba(128, 128, 128, .16); }
+        .delete:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 
         .empty {
             display: flex;
@@ -124,12 +137,20 @@
                 gap: 3px 8px;
             }
 
+            .item.row-color {
+                grid-template-columns: minmax(0, 1fr) 34px;
+                grid-template-areas:
+                    "message action"
+                    "time action";
+            }
+
             .time { justify-self: start; }
         }
     </style>
 </head>
 <body>
 <div id="list"></div>
+<div id="probe" style="position: absolute; width: 0; height: 0; visibility: hidden; background: var(--card-color, transparent);"></div>
 
 <script>
     /*DATA*/
@@ -146,15 +167,67 @@
 
     function applyLayout() {
         document.body.style.fontSize = layout.fontSize + 'px';
-        document.body.style.color = layout.textColor;
-        document.body.style.backgroundColor = layout.cardColor;
+        // Theme variables first; the URL parameters remain as fallback.
+        document.body.style.color = 'var(--content-color, ' + layout.textColor + ')';
+        document.body.style.backgroundColor = 'var(--card-color, ' + layout.cardColor + ')';
         document.body.style.paddingTop = layout.marginTop + 'px';
         document.body.style.paddingRight = layout.marginSide + 'px';
         document.body.style.paddingBottom = layout.marginBottom + 'px';
         document.body.style.paddingLeft = layout.marginSide + 'px';
     }
 
-    function createItem(item) {
+    // ------------------------------------------------------------- row colours
+
+    // #RRGGBB as {r, g, b}.
+    function parseHex(c) {
+        const n = i => parseInt(c.slice(i, i + 2), 16);
+        return { r: n(1), g: n(3), b: n(5) };
+    }
+
+    function parseRGB(c) {
+        const m = /rgba?\(([^)]+)\)/.exec(c || '');
+        if (!m) return null;
+        const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);
+        return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    }
+
+    // Relative luminance and contrast ratio as in WCAG.
+    function luminance(c) {
+        const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+        return .2126 * f(c.r) + .7152 * f(c.g) + .0722 * f(c.b);
+    }
+    const contrast = (x, y) => { const a = luminance(x), b = luminance(y); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+
+    // Text colour on a row: the colour of the theme if it is readable on the
+    // colour as seen (mixed with the tile background), otherwise black or
+    // white, whichever contrasts more. null keeps the theme colour.
+    function textOn(c, alpha, card, text) {
+        const seen = { r: c.r * alpha + card.r * (1 - alpha), g: c.g * alpha + card.g * (1 - alpha), b: c.b * alpha + card.b * (1 - alpha) };
+        if (text && contrast(text, seen) >= 4.5) return null;
+        const black = { r: 0, g: 0, b: 0 }, white = { r: 255, g: 255, b: 255 };
+        return contrast(black, seen) >= contrast(white, seen) ? '#000' : '#fff';
+    }
+
+    // Tile background and text colour, read once per render.
+    function themeColors() {
+        let card = parseRGB(getComputedStyle(document.getElementById('probe')).backgroundColor);
+        if (!card || card.a === 0) card = parseRGB(getComputedStyle(document.body).backgroundColor);
+        if (!card || card.a === 0) card = { r: 255, g: 255, b: 255 };
+        return { card, text: parseRGB(getComputedStyle(document.body).color) };
+    }
+
+    function colorRow(row, item, theme) {
+        if (!/^#[0-9a-f]{6}$/i.test(item.Color || '')) return false;
+        const alpha = Math.max(1, Math.min(100, Number(item.Opacity) || 100)) / 100;
+        const c = parseHex(item.Color);
+        row.classList.add('row-color');
+        row.style.backgroundColor = 'rgba(' + c.r + ', ' + c.g + ', ' + c.b + ', ' + alpha + ')';
+        const fg = textOn(c, alpha, theme.card, theme.text);
+        if (fg) row.style.color = fg;
+        return true;
+    }
+
+    function createItem(item, theme) {
         const row = document.createElement('div');
         row.className = 'item';
 
@@ -174,7 +247,13 @@
         message.className = 'message';
         message.textContent = item.Message;
 
-        row.appendChild(level);
+        // As row background the dot is left out; the level stays as tooltip and for screen readers.
+        if (theme && colorRow(row, item, theme)) {
+            row.title = item.Level;
+            row.setAttribute('aria-label', item.Level + ': ' + item.Message);
+        } else {
+            row.appendChild(level);
+        }
         row.appendChild(message);
 
         if (data.ShowTimestamp) {
@@ -222,9 +301,10 @@
         }
 
         let previousType = null;
+        const theme = data.RowColors ? themeColors() : null;
 
         data.Items.forEach(item => {
-            const row = createItem(item);
+            const row = createItem(item, theme);
 
             if (data.Grouped && previousType !== null && item.Type !== previousType) {
                 row.classList.add('group-separator');

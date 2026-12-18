@@ -82,7 +82,11 @@
             "Notification": "Benachrichtigung",
             "Notification script": "Benachrichtigungs-Script",
             "Notification script does not exist": "Benachrichtigungs-Script existiert nicht",
-            "The script runs asynchronously for every new status, logged status change, cleared status and new message of a level with Notify enabled. It receives the data in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).": "Das Script läuft asynchron bei jedem neuen Status, jeder protokollierten Statusänderung, jedem aufgehobenen Status und jeder neuen Meldung einer Stufe mit aktiviertem «Benachrichtigen». Es erhält die Daten in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...)."
+            "The script runs asynchronously for every new status, logged status change, cleared status and new message of a level with Notify enabled. It receives the data in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).": "Das Script läuft asynchron bei jedem neuen Status, jeder protokollierten Statusänderung, jedem aufgehobenen Status und jeder neuen Meldung einer Stufe mit aktiviertem «Benachrichtigen». Es erhält die Daten in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).",
+            "Row opacity": "Deckung Zeile",
+            "Level display": "Darstellung der Stufe",
+            "Dot": "Punkt",
+            "Row background": "Zeilenhintergrund"
         },
         "fr": {
             "__language": "fr",
@@ -166,7 +170,11 @@
             "Notification": "Notification",
             "Notification script": "Script de notification",
             "Notification script does not exist": "le script de notification n’existe pas",
-            "The script runs asynchronously for every new status, logged status change, cleared status and new message of a level with Notify enabled. It receives the data in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).": "Le script s’exécute de manière asynchrone pour chaque nouvel état, chaque modification d’état journalisée, chaque état levé et chaque nouveau message d’un niveau avec « Notifier » activé. Il reçoit les données dans $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...)."
+            "The script runs asynchronously for every new status, logged status change, cleared status and new message of a level with Notify enabled. It receives the data in $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).": "Le script s’exécute de manière asynchrone pour chaque nouvel état, chaque modification d’état journalisée, chaque état levé et chaque nouveau message d’un niveau avec « Notifier » activé. Il reçoit les données dans $_IPS (NBOARD_EVENT, NBOARD_LEVEL, NBOARD_MESSAGE, ...).",
+            "Row opacity": "Opacité ligne",
+            "Level display": "Affichage du niveau",
+            "Dot": "Point",
+            "Row background": "Fond de ligne"
         }
     }
 }

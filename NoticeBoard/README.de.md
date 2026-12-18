@@ -81,7 +81,8 @@ Identifier werden ohne Beachtung der Gross-/Kleinschreibung verglichen.
 
 | Einstellung | Bedeutung |
 |---|---|
-| Stufen | `ID`, ganzzahlige `Priority` ab 1 (1 = höchste), `Color`, «Benachrichtigen» |
+| Stufen | `ID`, ganzzahlige `Priority` ab 1 (1 = höchste), `Color`, «Deckung Zeile» (nur bei Zeilenhintergrund), «Benachrichtigen» |
+| Darstellung der Stufe | Punkt (Standard) oder Zeilenhintergrund, siehe unten |
 | Gruppierung | Status zuerst, Messages zuerst oder gemischt |
 | Statussortierung | Priorität, neueste oder älteste zuerst |
 | Meldungssortierung | Neueste, älteste oder Priorität zuerst |
@@ -99,6 +100,29 @@ bleiben sichtbar, grau und mit niedrigster Priorität.
 
 Noch sichtbare Messages werden von der History-Bereinigung nie entfernt; die
 maximale Anzahl ist daher eine weiche Grenze.
+
+### Darstellung der Stufe
+
+Standardmässig zeigt jeder Eintrag links einen Punkt in der Farbe seiner Stufe.
+Mit «Darstellung der Stufe: Zeilenhintergrund» färbt die Stufe stattdessen den
+Hintergrund der ganzen Zeile ein; der Punkt entfällt. Die Stufe bleibt als
+Tooltip und für Screenreader erhalten.
+
+In diesem Modus erscheint in der Stufenliste die Spalte «Deckung Zeile» (1–100 %,
+Standard 100 %). Damit lässt sich die Dringlichkeit abstufen, z. B. Alarm voll
+eingefärbt und Warnung und Information nur getönt:
+
+| Stufe | Deckung | Wirkung |
+|---|---|---|
+| Alarm | 100 % | voller Farbton |
+| Warnung | 25 % | getönt |
+| Information | 25 % | getönt |
+
+Eine getönte Farbe mischt sich mit dem Hintergrund der Kachel und passt so im
+hellen wie im dunklen Theme. Die Schrift bleibt in der Farbe des Themes, wenn sie
+auf der Zeilenfarbe gut lesbar ist (Kontrast mindestens 4,5 nach WCAG), sonst
+wird sie schwarz oder weiss. Neue Instanzen haben die Werte der Tabelle;
+bestehende Stufen gelten als 100 %.
 
 ## 5. Regeln
 
@@ -258,7 +282,7 @@ In IP-Symcon sind alle Argumente zu übergeben.
 | `NBOARD_AddMessage($InstanceID, $LevelID, $Message, $TargetID, $RetentionDays, $Identifier)` | `int`: neue Sequence; 0 bei ungültigen Daten |
 | `NBOARD_DeleteMessage($InstanceID, $Sequence)` | `bool`: Message gefunden und ausgeblendet |
 | `NBOARD_DeleteMessagesByIdentifier($InstanceID, $Identifier)` | `int`: Anzahl neu ausgeblendeter Messages; ein leerer Identifier löscht nichts |
-| `NBOARD_GetCurrentItems($InstanceID)` | Array: aktuelle, sortierte Einträge |
+| `NBOARD_GetCurrentItems($InstanceID)` | Array: aktuelle, sortierte Einträge, mit `Color` und `Opacity` der Stufe |
 | `NBOARD_GetHistory($InstanceID)` | Array: History, älteste zuerst |
 | `NBOARD_GetCount($InstanceID, $LevelID)` | `int`: Anzahl aktiver Einträge; `''` = alle Stufen |
 | `NBOARD_GetHighestLevel($InstanceID)` | `string`: höchste aktive Stufe; `''` = keine |
@@ -313,6 +337,13 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 11. Änderungen
+
+**2.0 Build 3:**
+- Darstellung der Stufe wahlweise als Zeilenhintergrund, mit Deckung pro Stufe.
+- Die Stufenauswahl der Regeln folgt der Stufenliste sofort, ohne Übernehmen.
+- Eine Stufe mit der ID «Warning» wurde in der Auswahl als «Warnung» angezeigt.
+- Die Kachel übernimmt Text- und Hintergrundfarbe aus dem Theme. Hover nur auf
+  klickbaren Zeilen.
 
 **2.0 Build 2:** Erste stabile Version.
 - `NBOARD_GetCurrentItems` und `NBOARD_GetHistory` geben ein Array statt JSON zurück.

@@ -364,6 +364,7 @@ check($m->status === 102 && $m->renders === 1, 'initialized on kernel start');
 // ---------------------------------------------------------------- levels, form, tile
 $m = new NoticeBoard(98); $m->Create();
 check(array_column(json_decode($m->properties['Levels'], true), 'ID') === ['Alarm', 'Warning', 'Information'], 'default levels in English without translation');
+check(array_column(json_decode($m->properties['Levels'], true), 'Opacity') === [100, 25, 25] && $m->properties['LevelDisplay'] === 0, 'default opacities, dot display');
 $GLOBALS['translate'] = ['Default level: Alarm' => 'Alarm', 'Default level: Warning' => 'Warnung', 'Default level: Information' => 'Information'];
 $m = new NoticeBoard(99); $m->Create();
 check(array_column(json_decode($m->properties['Levels'], true), 'ID') === ['Alarm', 'Warnung', 'Information'], 'default levels translated');
@@ -396,6 +397,20 @@ $levelColumn = array_values(array_filter($columns, fn($c) => $c['name'] === 'Lev
 check(array_column($levelColumn['edit']['options'], 'value') === ['Alarm', 'Alert'] && $levelColumn['add'] === 'Alert', 'renamed level selectable before apply, empty and duplicate IDs skipped');
 $textColumn = array_values(array_filter($columns, fn($c) => $c['name'] === 'Text'))[0];
 check($textColumn['add'] === '{name}: no update for {age}' && count($columns) === count($staleList['columns']), 'other columns unchanged');
+// level display: dot by default, row background with opacity per level
+check(json_decode($m->renderData, true)['Data']['RowColors'] === false && currentItems($m)[0]['Opacity'] === 100, 'dot display by default, missing opacity is 100');
+$m->properties['Levels'] = json_encode([['ID'=>'Alarm','Priority'=>1,'Color'=>0xE53935,'Opacity'=>25], ['ID'=>'Info','Priority'=>2,'Color'=>0,'Opacity'=>500], ['ID'=>'Low','Priority'=>3,'Color'=>0,'Opacity'=>'x']]);
+$m->properties['LevelDisplay'] = 1; $m->ApplyChanges();
+check($m->status === 102 && json_decode($m->renderData, true)['Data']['RowColors'] === true, 'row background display sent to the tile');
+$opacity = array_column(array_map(fn($l) => ['ID' => $l['Level'], 'Opacity' => $l['Opacity']], currentItems($m)), 'Opacity', 'ID');
+check(($opacity['Alarm'] ?? null) === 25, 'opacity of the level in current items');
+$form = json_decode($m->GetConfigurationForm(), true);
+$opacityColumn = array_values(array_filter($form['elements'][0]['columns'], fn($c) => $c['name'] === 'Opacity'))[0];
+check($opacityColumn['visible'] === true, 'opacity column shown with row background');
+$m->RequestAction('UpdateLevelDisplay', 0);
+$opacityColumn = array_values(array_filter(json_decode($m->formFields['Levels']['columns'], true), fn($c) => $c['name'] === 'Opacity'))[0];
+check($opacityColumn['visible'] === false && count(json_decode($m->formFields['Levels']['columns'], true)) === 5, 'switching to dot hides the opacity column live');
+$m->properties['Levels'] = json_encode($levels); $m->properties['LevelDisplay'] = 0; $m->ApplyChanges();
 $renders = $m->renders; $m->RequestAction('Refresh', 0);
 check($m->renders === $renders + 1, 'refresh forces render');
 
